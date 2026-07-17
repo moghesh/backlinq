@@ -1,0 +1,240 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { Download, ExternalLink } from 'lucide-react';
+import { supabaseBrowser } from '@/lib/supabase/client';
+
+const TIER_NAMES = { 1: 'Beta Spark', 2: 'Authority Blast', 3: 'Elite Takeover' };
+
+export default function DashboardPage() {
+  const [status, setStatus] = useState('checking'); // 'checking' | 'signed-out' | 'loading' | 'ready' | 'error'
+  const [data, setData] = useState(null);
+  const [filter, setFilter] = useState('all'); // 'all' | 'submitted'
+  const [errorMessage, setErrorMessage] = useState('');
+
+  useEffect(() => {
+    const fetchMe = async (accessToken) => {
+      setStatus('loading');
+      try {
+        const res = await fetch('/api/me', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || 'Failed to load your dashboard');
+        setData(json);
+        setStatus('ready');
+      } catch (err) {
+        setErrorMessage(err.message);
+        setStatus('error');
+      }
+    };
+
+    supabaseBrowser.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        fetchMe(session.access_token);
+      } else {
+        setStatus('signed-out');
+      }
+    });
+
+    const { data: { subscription } } = supabaseBrowser.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session) {
+        fetchMe(session.access_token);
+      } else if (event === 'SIGNED_OUT') {
+        setStatus('signed-out');
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabaseBrowser.auth.signOut();
+    window.location.href = '/';
+  };
+
+  const downloadCSVReport = () => {
+    if (!data) return;
+    let csvContent = 'data:text/csv;charset=utf-8,';
+    csvContent += 'Directory Name,Domain Authority (DR),Category,Status\n';
+    data.directories.forEach((d) => {
+      csvContent += `"${d.name}","${d.dr}","${d.category}","${d.status}"\n`;
+    });
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `LaunchJet-${(data.listing?.app_name || 'listing').replace(/\s+/g, '')}-Report.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  return (
+    <div style={{ position: 'relative', minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <div className="grid-overlay" />
+
+      <header>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+            <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
+              LaunchJet 🚀
+            </span>
+          </Link>
+          {status === 'ready' && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{data.email}</span>
+              <button onClick={handleSignOut} className="btn-secondary" style={{ padding: '8px 18px', fontSize: '0.85rem' }}>
+                Log Out
+              </button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      <main style={{ flex: '1 0 auto', maxWidth: '1200px', width: '100%', margin: '0 auto', padding: '40px 24px' }}>
+
+        {(status === 'checking' || status === 'loading') && (
+          <div className="fade-in-up" style={{ textAlign: 'center', maxWidth: '400px', margin: '80px auto' }}>
+            <div className="spinner" style={{ width: '40px', height: '40px', margin: '0 auto 16px auto', borderColor: 'var(--border-color)', borderTopColor: 'var(--accent-violet)' }}></div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Loading your dashboard...</p>
+          </div>
+        )}
+
+        {status === 'signed-out' && (
+          <div className="fade-in-up glass-panel glass-panel-glow" style={{ maxWidth: '440px', margin: '80px auto', padding: '32px', textAlign: 'center' }}>
+            <h3 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>You&apos;re not logged in</h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
+              Log in with the email you used to purchase a package to view your dashboard.
+            </p>
+            <Link href="/login" className="btn-primary" style={{ textDecoration: 'none', display: 'inline-flex' }}>
+              Go to Log In
+            </Link>
+          </div>
+        )}
+
+        {status === 'error' && (
+          <div className="fade-in-up glass-panel" style={{ maxWidth: '440px', margin: '80px auto', padding: '32px', textAlign: 'center', borderColor: '#f87171' }}>
+            <h3 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>Something went wrong</h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{errorMessage}</p>
+          </div>
+        )}
+
+        {status === 'ready' && !data.hasOrder && (
+          <div className="fade-in-up glass-panel glass-panel-glow" style={{ maxWidth: '440px', margin: '80px auto', padding: '32px', textAlign: 'center' }}>
+            <h3 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>No orders yet</h3>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
+              We don&apos;t see a purchase on this account yet. Pick a package to get started.
+            </p>
+            <Link href="/" className="btn-primary" style={{ textDecoration: 'none', display: 'inline-flex' }}>
+              Browse Packages
+            </Link>
+          </div>
+        )}
+
+        {status === 'ready' && data.hasOrder && (
+          <div className="fade-in-up" style={{ width: '100%' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+              <div className="glass-panel" style={{ padding: '24px' }}>
+                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>Target Site Coverage</span>
+                <h3 style={{ fontSize: '2rem', margin: '4px 0', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
+                  {data.directories.length} Platforms
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Tier package: {TIER_NAMES[data.tier] || data.tier}</p>
+              </div>
+
+              <div className="glass-panel" style={{ padding: '24px' }}>
+                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>Submitted</span>
+                <h3 style={{ fontSize: '2rem', margin: '4px 0' }}>
+                  {data.directories.filter((d) => d.status === 'Submitted' || d.status === 'Live').length} / {data.directories.length}
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Directories filed so far</p>
+              </div>
+
+              <div className="glass-panel" style={{ padding: '24px' }}>
+                <span style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--text-secondary)' }}>Live Backlinks</span>
+                <h3 style={{ fontSize: '2rem', margin: '4px 0', color: 'var(--accent-cyan)' }}>
+                  {data.listing?.backlink_count ?? 0}
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  {data.listing?.last_scraped_at
+                    ? `Last checked ${new Date(data.listing.last_scraped_at).toLocaleString()}`
+                    : 'Not checked yet'}
+                </p>
+              </div>
+
+              <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+                <button onClick={downloadCSVReport} className="btn-primary" style={{ width: '100%', gap: '8px', padding: '12px' }}>
+                  <Download size={18} />
+                  Spreadsheet Report
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '1.25rem' }}>Submission Targets</h3>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  onClick={() => setFilter('all')}
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '0.75rem', background: filter === 'all' ? 'rgba(255,255,255,0.1)' : 'transparent' }}
+                >
+                  All ({data.directories.length})
+                </button>
+                <button
+                  onClick={() => setFilter('submitted')}
+                  className="btn-secondary"
+                  style={{ padding: '6px 12px', fontSize: '0.75rem', background: filter === 'submitted' ? 'rgba(255,255,255,0.1)' : 'transparent' }}
+                >
+                  Submitted ({data.directories.filter((d) => d.status === 'Submitted' || d.status === 'Live').length})
+                </button>
+              </div>
+            </div>
+
+            <div className="glass-panel custom-table-container" style={{ maxHeight: '480px', overflowY: 'auto' }}>
+              <table className="custom-table">
+                <thead>
+                  <tr>
+                    <th>Directory</th>
+                    <th>DR</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.directories
+                    .filter((d) => filter === 'all' || d.status === 'Submitted' || d.status === 'Live')
+                    .map((d) => (
+                      <tr key={d.id}>
+                        <td>
+                          <a href={d.url} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#fff', textDecoration: 'underline' }}>
+                            {d.name}
+                            <ExternalLink size={12} style={{ opacity: 0.5 }} />
+                          </a>
+                        </td>
+                        <td>
+                          <span style={{ color: d.dr > 80 ? 'var(--accent-pink)' : d.dr > 60 ? 'var(--accent-purple)' : 'var(--text-secondary)' }}>
+                            {d.dr}
+                          </span>
+                        </td>
+                        <td>{d.category}</td>
+                        <td>
+                          {d.status === 'Live' ? (
+                            <span className="badge badge-teal" style={{ fontSize: '0.65rem' }}>Live ✅</span>
+                          ) : d.status === 'Submitted' ? (
+                            <span className="badge badge-cyan" style={{ fontSize: '0.65rem' }}>Submitted</span>
+                          ) : (
+                            <span className="badge" style={{ fontSize: '0.65rem', background: 'rgba(255,255,255,0.02)', color: 'var(--text-muted)' }}>{d.status}</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
