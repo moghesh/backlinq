@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Download, ExternalLink } from 'lucide-react';
+import { Download, ExternalLink, Network } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
 const TIER_NAMES = { 1: 'Beta Spark', 2: 'Authority Blast', 3: 'Elite Takeover' };
@@ -64,7 +64,7 @@ export default function DashboardPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `LaunchJet-${(data.listing?.app_name || 'listing').replace(/\s+/g, '')}-Report.csv`);
+    link.setAttribute('download', `Backlinq-${(data.listing?.app_name || 'listing').replace(/\s+/g, '')}-Report.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -77,8 +77,11 @@ export default function DashboardPage() {
       <header>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--gradient-neon)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}>
+              <Network size={18} color="#0a0a12" strokeWidth={2.5} />
+            </div>
             <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
-              LaunchJet 🚀
+              Backlinq
             </span>
           </Link>
           {status === 'ready' && (

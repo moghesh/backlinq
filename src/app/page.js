@@ -21,7 +21,8 @@ import {
   Search,
   HelpCircle,
   Clock,
-  RotateCcw
+  RotateCcw,
+  Network
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { supabaseBrowser } from '@/lib/supabase/client';
@@ -438,9 +439,12 @@ export default function Home() {
       {/* HEADER NAV */}
       <header>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }} onClick={() => setView('landing')}>
-            <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', cursor: 'pointer', fontFamily: 'var(--font-title)' }}>
-              LaunchJet 🚀
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={() => setView('landing')}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--gradient-neon)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}>
+              <Network size={18} color="#0a0a12" strokeWidth={2.5} />
+            </div>
+            <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
+              Backlinq
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -465,7 +469,7 @@ export default function Home() {
                 Submit Your AI Startup to 130+ Directories Instantly
               </h1>
               <p style={{ fontSize: '1.25rem', color: 'var(--text-secondary)', marginBottom: '32px', fontWeight: '400' }}>
-                Stop wasting 20+ hours copying & pasting descriptions. LaunchJet auto-optimizes your listing with AI and submits it to every directory automatically.
+                Stop wasting 20+ hours copying & pasting descriptions. Backlinq auto-optimizes your listing with AI and submits it to every directory automatically.
               </p>
             </div>
 
@@ -692,7 +696,7 @@ export default function Home() {
                     color: explorerTab === 1 ? '#fff' : 'var(--text-secondary)'
                   }}
                 >
-                  🥉 Tier 1: Beta Spark
+                  Beta Spark
                 </button>
                 <button
                   onClick={() => setExplorerTab(2)}
@@ -709,38 +713,20 @@ export default function Home() {
                     color: explorerTab === 2 ? '#fff' : 'var(--text-secondary)'
                   }}
                 >
-                  🥈 Tier 2: Authority Blast
+                  Authority Blast
                   {selectedTier < 2 && <Lock size={12} style={{ color: 'var(--text-muted)' }} />}
-                </button>
-                <button
-                  onClick={() => setExplorerTab(3)}
-                  className="btn-secondary"
-                  title={selectedTier < 3 ? 'Unlock these with the Elite Takeover package' : undefined}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: '0.85rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: explorerTab === 3 ? 'rgba(99, 102, 241, 0.15)' : 'transparent',
-                    borderColor: explorerTab === 3 ? 'var(--accent-purple)' : 'var(--border-color)',
-                    color: explorerTab === 3 ? '#fff' : 'var(--text-secondary)'
-                  }}
-                >
-                  🥇 Tier 3: Elite Takeover
-                  {selectedTier < 3 && <Lock size={12} style={{ color: 'var(--text-muted)' }} />}
                 </button>
               </div>
 
               {/* Directories Grid display */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '12px', maxHeight: '300px', overflowY: 'auto', padding: '4px' }}>
-                {(explorerTab === 1 ? TIER1_DIRS : explorerTab === 2 ? TIER2_DIRS : TIER3_DIRS)
+                {(explorerTab === 1 ? TIER1_DIRS : [...TIER2_DIRS, ...TIER3_DIRS])
                   .filter(d => d.name.toLowerCase().includes(explorerSearch.toLowerCase()))
                   .slice()
                   .sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0))
                   .map((d, i) => {
-                    const isLocked = selectedTier < explorerTab;
-                    const unlockTier = explorerTab === 2 ? 'Authority Blast' : 'Elite Takeover';
+                    const isLocked = explorerTab === 2 && selectedTier < 2;
+                    const unlockTier = 'Authority Blast';
                     return (
                       <div key={i} className="glass-panel" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: d.featured ? 'rgba(99, 102, 241, 0.06)' : 'rgba(255,255,255,0.015)', borderColor: d.featured ? 'var(--accent-purple)' : undefined }}>
                         <div style={{ minWidth: '0' }}>
@@ -759,7 +745,7 @@ export default function Home() {
                       </div>
                     );
                   })}
-                {(explorerTab === 1 ? TIER1_DIRS : explorerTab === 2 ? TIER2_DIRS : TIER3_DIRS)
+                {(explorerTab === 1 ? TIER1_DIRS : [...TIER2_DIRS, ...TIER3_DIRS])
                   .filter(d => d.name.toLowerCase().includes(explorerSearch.toLowerCase())).length === 0 && (
                     <div style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
                       No directories match &quot;{explorerSearch}&quot; in this tier.
@@ -893,7 +879,7 @@ export default function Home() {
                         <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Product Name</label>
                         <input 
                           type="text" 
-                          placeholder="e.g. LaunchJet"
+                          placeholder="e.g. Backlinq"
                           className="glow-input"
                           value={appName}
                           onChange={(e) => setAppName(e.target.value)}
@@ -1172,7 +1158,7 @@ export default function Home() {
       {/* FOOTER */}
       <footer style={{ flexShrink: '0', borderTop: '1px solid var(--border-color)', marginTop: '60px', padding: '24px 0', background: '#03060f' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '16px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          <span>© 2026 LaunchJet. An indie hacker experiment.</span>
+          <span>© 2026 Backlinq. An indie hacker experiment.</span>
           <div style={{ display: 'flex', gap: '20px' }}>
             <span style={{ cursor: 'pointer' }} onClick={() => setView('landing')}>Home</span>
             <a href="https://reddit.com/r/google_antigravity" target="_blank" rel="noopener noreferrer">r/google_antigravity</a>
