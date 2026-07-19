@@ -43,23 +43,31 @@ export default function LoginPage() {
       <div className="grid-overlay" />
 
       <header>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+          <div>
+            <Link
+              href="/"
+              aria-label="Back to home"
+              className="btn-secondary"
+              style={{ padding: '8px', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}
+            >
+              <ArrowLeft size={16} />
+            </Link>
+          </div>
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
             <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--gradient-neon)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}>
               <Network size={18} color="#0a0a12" strokeWidth={2.5} />
             </div>
             <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
-              Backlinq
+              BackLinq
             </span>
           </Link>
+          <div />
         </div>
       </header>
 
       <main style={{ flex: '1 0 auto', maxWidth: '1200px', width: '100%', margin: '0 auto', padding: '40px 24px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
         <div className="fade-in-up" style={{ maxWidth: '440px', margin: '0 auto', width: '100%' }}>
-          <Link href="/" className="btn-secondary" style={{ marginBottom: '24px', display: 'inline-flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontSize: '0.85rem', textDecoration: 'none' }}>
-            <ArrowLeft size={16} /> Back to home
-          </Link>
 
           <div className="glass-panel glass-panel-glow" style={{ padding: '32px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' }}>

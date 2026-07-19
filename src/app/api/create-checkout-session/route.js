@@ -37,7 +37,7 @@ export async function POST(req) {
       line_items: [{
         price_data: {
           currency: 'usd',
-          product_data: { name: `Backlinq — ${tierInfo.name}` },
+          product_data: { name: `BackLinq — ${tierInfo.name}` },
           unit_amount: tierInfo.amount,
         },
         quantity: 1,

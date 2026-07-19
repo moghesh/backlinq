@@ -2,13 +2,23 @@ import { supabaseServer } from '@/lib/supabase/server';
 
 export async function POST(req) {
   try {
+    const authHeader = req.headers.get('authorization') || '';
+    const token = authHeader.replace('Bearer ', '');
+    if (!token) {
+      return new Response(JSON.stringify({ error: 'Missing auth token' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+
     const {
-      sessionId, appName, tagline, shortDesc, logoUrl, websiteUrl,
+      appName, tagline, shortDesc, logoUrl, websiteUrl,
       pricingModel, targetCategories, twitterUrl, linkedinUrl,
+      additionalLinks, galleryImages, videoUrl,
     } = await req.json();
 
-    if (!sessionId || !appName) {
-      return new Response(JSON.stringify({ error: 'sessionId and appName are required' }), {
+    if (!appName) {
+      return new Response(JSON.stringify({ error: 'appName is required' }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -16,20 +26,26 @@ export async function POST(req) {
 
     const supabase = supabaseServer();
 
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .select('id, tier, status')
-      .eq('stripe_session_id', sessionId)
-      .single();
-    if (orderError || !order) {
-      return new Response(JSON.stringify({ error: 'Order not found for this session' }), {
-        status: 404,
+    const { data: userData, error: userError } = await supabase.auth.getUser(token);
+    if (userError || !userData?.user) {
+      return new Response(JSON.stringify({ error: 'Invalid session' }), {
+        status: 401,
         headers: { 'Content-Type': 'application/json' },
       });
     }
-    if (order.status !== 'paid') {
-      return new Response(JSON.stringify({ error: 'Order has not been paid' }), {
-        status: 400,
+
+    const { data: order, error: orderError } = await supabase
+      .from('orders')
+      .select('id, tier, status')
+      .eq('user_id', userData.user.id)
+      .eq('status', 'paid')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (orderError) throw orderError;
+    if (!order) {
+      return new Response(JSON.stringify({ error: 'No paid order found for this account' }), {
+        status: 404,
         headers: { 'Content-Type': 'application/json' },
       });
     }
@@ -47,6 +63,9 @@ export async function POST(req) {
         target_categories: targetCategories,
         twitter_url: twitterUrl,
         linkedin_url: linkedinUrl,
+        additional_links: additionalLinks || [],
+        gallery_images: galleryImages || [],
+        video_url: videoUrl || null,
       }, { onConflict: 'order_id' })
       .select('id')
       .single();

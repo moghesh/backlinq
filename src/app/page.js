@@ -1,30 +1,20 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { 
-  ArrowRight, 
-  ArrowLeft, 
-  CheckCircle, 
-  Lock, 
-  Sparkles, 
-  Globe, 
-  Upload, 
-  Check, 
-  ExternalLink, 
-  Terminal as TerminalIcon, 
-  Download, 
-  ShieldCheck, 
-  TrendingUp, 
-  Zap, 
-  Layers,
+import {
+  ArrowRight,
+  ArrowLeft,
+  Lock,
+  Sparkles,
+  Check,
+  ShieldCheck,
+  Zap,
   Search,
-  HelpCircle,
   Clock,
   RotateCcw,
   Network
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 import { supabaseBrowser } from '@/lib/supabase/client';
 
 // Real Directory List provided by User
@@ -187,31 +177,13 @@ export default function Home() {
   const [stripeEmail, setStripeEmail] = useState('');
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState('');
-  const [stripeSessionId, setStripeSessionId] = useState('');
-  const [onboardingSubmitting, setOnboardingSubmitting] = useState(false);
-  const [onboardingError, setOnboardingError] = useState('');
+  const [showPostPaymentModal, setShowPostPaymentModal] = useState(false);
+  const [postPaymentEmail, setPostPaymentEmail] = useState('');
+  const [postPaymentEmailStatus, setPostPaymentEmailStatus] = useState('sending'); // 'sending' | 'sent' | 'failed'
 
   // Checkout directory explorer tabs state
   const [explorerTab, setExplorerTab] = useState(2); // Toggle between 1, 2, 3
   const [explorerSearch, setExplorerSearch] = useState('');
-
-  // Onboarding Wizard steps (1, 2, 3)
-  const [onboardingStep, setOnboardingStep] = useState(1);
-  const [appName, setAppName] = useState('');
-  const [tagline, setTagline] = useState('');
-  const [shortDesc, setShortDesc] = useState('');
-  const [logoPreview, setLogoPreview] = useState('');
-  
-  // Onboarding Step 2: Deep Pitch and LLM Reformat
-  const [deepPitch, setDeepPitch] = useState('');
-  const [reformattedCopy, setReformattedCopy] = useState(null);
-  const [reformattingLoading, setReformattingLoading] = useState(false);
-  
-  // Onboarding Step 3: Metadata & Socials
-  const [pricingModel, setPricingModel] = useState('freemium');
-  const [targetCategories, setTargetCategories] = useState('AI Tools, SaaS, Automation');
-  const [twitterUrl, setTwitterUrl] = useState('');
-  const [linkedinUrl, setLinkedinUrl] = useState('');
 
   // Resume the flow after redirecting to/from Stripe Checkout
   useEffect(() => {
@@ -226,42 +198,34 @@ export default function Home() {
       fetch(`/api/verify-checkout-session?session_id=${encodeURIComponent(sessionId)}`)
         .then((res) => res.json())
         .then((data) => {
-          if (data.paid && pending) {
-            const email = data.email || pending.stripeEmail || '';
-            setSelectedTier(pending.selectedTier);
-            setAppName(pending.appName);
-            setTagline(pending.tagline);
-            setShortDesc(pending.shortDesc);
-            setWebsiteUrl(pending.websiteUrl);
-            setScannedMeta(pending.scannedMeta);
-            setStripeEmail(email);
-            setStripeSessionId(sessionId);
-            localStorage.removeItem('launchjet_pending_order');
-            window.history.replaceState({}, '', window.location.pathname);
-            setView('processing');
+          window.history.replaceState({}, '', window.location.pathname);
+          localStorage.removeItem('launchjet_pending_order');
 
-            // Send a magic link now so they can log back in later without
-            // paying again; doesn't block moving on to onboarding.
+          if (data.paid) {
+            const email = data.email || pending?.stripeEmail || '';
+            setView('landing');
+            setPostPaymentEmail(email);
+            setShowPostPaymentModal(true);
+            setPostPaymentEmailStatus(email ? 'sending' : 'failed');
+
+            // Payment doesn't log them in by itself — they still need to
+            // click this link to authenticate before they can finish setup.
             if (email) {
               supabaseBrowser.auth.signInWithOtp({
                 email,
-                options: { emailRedirectTo: window.location.origin },
+                options: { emailRedirectTo: `${window.location.origin}/dashboard` },
+              }).then(({ error }) => {
+                setPostPaymentEmailStatus(error ? 'failed' : 'sent');
               });
             }
-
-            setTimeout(() => {
-              setView('onboarding');
-              setOnboardingStep(1);
-            }, 2800);
           } else {
             setPaymentError('Payment could not be verified. Please try again.');
-            window.history.replaceState({}, '', window.location.pathname);
             setView('payment');
           }
         })
         .catch(() => {
-          setPaymentError('Payment could not be verified. Please try again.');
           window.history.replaceState({}, '', window.location.pathname);
+          setPaymentError('Payment could not be verified. Please try again.');
           setView('payment');
         });
     } else if (cancelled === 'cancelled') {
@@ -307,10 +271,7 @@ export default function Home() {
       
       if (data.success) {
         setScannedMeta(data.meta);
-        setAppName(data.meta.name);
-        setTagline(data.meta.tagline);
-        setShortDesc(data.meta.description);
-        
+
         setTimeout(() => {
           setView('checkout');
           setLoading(false);
@@ -344,7 +305,7 @@ export default function Home() {
     setPaymentLoading(true);
 
     localStorage.setItem('launchjet_pending_order', JSON.stringify({
-      selectedTier, appName, tagline, shortDesc, websiteUrl, scannedMeta, stripeEmail,
+      selectedTier, websiteUrl, scannedMeta, stripeEmail,
     }));
 
     try {
@@ -368,66 +329,32 @@ export default function Home() {
     }
   };
 
-  const handleLogoUpload = (e) => {
-    e.preventDefault();
-    setLogoPreview('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=120&h=120&q=80');
-  };
+  const handleDirectToStripe = async () => {
+    setPaymentError('');
+    setPaymentLoading(true);
 
-  const handleAIReformat = async () => {
-    if (!deepPitch || deepPitch.length < 30) {
-      alert('Please write at least a few sentences about your product.');
-      return;
-    }
-    
-    setReformattingLoading(true);
+    localStorage.setItem('launchjet_pending_order', JSON.stringify({
+      selectedTier, websiteUrl, scannedMeta, stripeEmail,
+    }));
+
     try {
-      const res = await fetch('/api/reformat', {
+      const res = await fetch('/api/create-checkout-session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: appName, description: deepPitch })
+        body: JSON.stringify({ tier: selectedTier, email: stripeEmail }),
       });
       const data = await res.json();
-      if (data.success) {
-        setReformattedCopy(data.variations);
+
+      if (!res.ok || !data.url) {
+        setPaymentError(data.error || 'Something went wrong starting checkout.');
+        setPaymentLoading(false);
+        return;
       }
+
+      window.location.href = data.url;
     } catch (err) {
-      console.error(err);
-    } finally {
-      setReformattingLoading(false);
-    }
-  };
-
-  const applyAIAdaptations = () => {
-    if (reformattedCopy) {
-      setTagline(reformattedCopy.tagline);
-      setShortDesc(reformattedCopy.short);
-      alert('Applied AI copies to Tagline and Short Description!');
-    }
-  };
-
-  const handleOnboardingComplete = async () => {
-    setOnboardingSubmitting(true);
-    setOnboardingError('');
-
-    try {
-      const res = await fetch('/api/complete-onboarding', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessionId: stripeSessionId,
-          appName, tagline, shortDesc, logoUrl: logoPreview, websiteUrl,
-          pricingModel, targetCategories, twitterUrl, linkedinUrl,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Something went wrong saving your listing.');
-
-      confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-      setView('success');
-    } catch (err) {
-      setOnboardingError(err.message);
-    } finally {
-      setOnboardingSubmitting(false);
+      setPaymentError('Unable to reach the payment server. Please try again.');
+      setPaymentLoading(false);
     }
   };
 
@@ -438,16 +365,28 @@ export default function Home() {
       
       {/* HEADER NAV */}
       <header>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+          <div>
+            {view === 'payment' && (
+              <button
+                onClick={() => setView('checkout')}
+                aria-label="Back to packages"
+                className="btn-secondary"
+                style={{ padding: '8px', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}
+              >
+                <ArrowLeft size={16} />
+              </button>
+            )}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }} onClick={() => setView('landing')}>
             <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--gradient-neon)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}>
               <Network size={18} color="#0a0a12" strokeWidth={2.5} />
             </div>
             <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
-              Backlinq
+              BackLinq
             </span>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '16px' }}>
             <Link href="/login" className="btn-secondary" style={{ padding: '8px 18px', fontSize: '0.85rem', textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>
               Log In
             </Link>
@@ -469,7 +408,7 @@ export default function Home() {
                 Submit Your AI Startup to 130+ Directories Instantly
               </h1>
               <p style={{ fontSize: '1.25rem', color: 'var(--text-secondary)', marginBottom: '32px', fontWeight: '400' }}>
-                Stop wasting 20+ hours copying & pasting descriptions. Backlinq auto-optimizes your listing with AI and submits it to every directory automatically.
+                Stop wasting 20+ hours copying & pasting descriptions. BackLinq auto-optimizes your listing with AI and submits it to every directory automatically.
               </p>
             </div>
 
@@ -544,13 +483,39 @@ export default function Home() {
             
             {/* SEO scan banner */}
             {scannedMeta && (
-              <div className="glass-panel" style={{ padding: '16px 24px', display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px', borderColor: 'var(--accent-teal)', background: 'rgba(20, 184, 166, 0.05)' }}>
-                <img src={scannedMeta.logoUrl} alt="logo" style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#fff' }} />
-                <div style={{ flex: '1 1 auto' }}>
-                  <h4 style={{ fontSize: '0.95rem' }}>Successfully scanned <span style={{ color: 'var(--accent-teal)' }}>{websiteUrl}</span></h4>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Found description: &quot;{scannedMeta.description.substring(0, 80)}...&quot;</p>
+              <div className="glass-panel" style={{ display: 'flex', alignItems: 'stretch', marginBottom: '32px', borderColor: 'var(--accent-teal)', background: 'rgba(20, 184, 166, 0.05)', overflow: 'hidden' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px 24px', flex: '1 1 auto', minWidth: '0' }}>
+                  <img
+                    src={scannedMeta.logoUrl}
+                    alt="logo"
+                    style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#fff', flexShrink: '0' }}
+                    onError={(e) => { if (scannedMeta.logoFallbackUrl) e.currentTarget.src = scannedMeta.logoFallbackUrl; }}
+                  />
+                  <div style={{ minWidth: '0' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <h4 style={{ fontSize: '0.95rem' }}>Successfully scanned <span style={{ color: 'var(--accent-teal)' }}>{websiteUrl}</span></h4>
+                      <span className="badge badge-teal" style={{ fontSize: '0.65rem' }}>Scan Complete</span>
+                    </div>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                      {(() => {
+                        const text = scannedMeta.tagline || scannedMeta.description;
+                        return text
+                          ? <>{text.substring(0, 100)}{text.length > 100 ? '...' : ''}</>
+                          : null;
+                      })()}
+                    </p>
+                  </div>
                 </div>
-                <span className="badge badge-teal">Scan Complete</span>
+                {scannedMeta.backlinkCount !== null && scannedMeta.backlinkCount !== undefined && (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '16px 28px', borderLeft: '1px solid var(--border-color)', flexShrink: '0' }}>
+                    <span style={{ fontSize: '1.75rem', fontWeight: '800', color: 'var(--accent-cyan)', fontFamily: 'var(--font-title)', lineHeight: '1' }}>
+                      {scannedMeta.backlinkCount}
+                    </span>
+                    <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '4px', whiteSpace: 'nowrap' }}>
+                      Current Backlinks
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 
@@ -656,10 +621,22 @@ export default function Home() {
 
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: '32px' }}>
-              <button onClick={() => setView('payment')} className="btn-primary" style={{ padding: '16px 40px' }}>
-                Continue to Payment
-                <ArrowRight size={18} />
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', marginTop: '32px', gap: '12px' }}>
+              {paymentError && (
+                <p style={{ color: '#f87171', fontSize: '0.85rem' }}>⚠️ {paymentError}</p>
+              )}
+              <button onClick={handleDirectToStripe} className="btn-primary" style={{ padding: '16px 40px' }} disabled={paymentLoading}>
+                {paymentLoading ? (
+                  <>
+                    <div className="spinner" style={{ marginRight: '8px' }}></div>
+                    Redirecting to Stripe...
+                  </>
+                ) : (
+                  <>
+                    Continue to Payment
+                    <ArrowRight size={18} />
+                  </>
+                )}
               </button>
             </div>
 
@@ -762,9 +739,6 @@ export default function Home() {
            ============================================== */}
         {view === 'payment' && (
           <div className="fade-in-up" style={{ maxWidth: '480px', margin: '0 auto', width: '100%' }}>
-            <button onClick={() => setView('checkout')} className="btn-secondary" style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontSize: '0.85rem' }}>
-              <ArrowLeft size={16} /> Back to packages
-            </button>
 
             <div className="glass-panel glass-panel-glow" style={{ padding: '32px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
@@ -813,7 +787,7 @@ export default function Home() {
                       </>
                     ) : (
                       <>
-                        Continue to Stripe
+                        Continue to Payment
                         <ArrowRight size={18} />
                       </>
                     )}
@@ -849,316 +823,48 @@ export default function Home() {
           </div>
         )}
 
-        {/* ==============================================
-            4. UNIVERSAL ONBOARDING WIZARD 
-           ============================================== */}
-        {view === 'onboarding' && (
-          <div className="fade-in-up" style={{ maxWidth: '800px', margin: '0 auto', width: '100%' }}>
-            
-            {/* Step Indicators */}
-            <div className="steps-indicator">
-              <div className="steps-indicator-bar" style={{ width: `${(onboardingStep - 1) * 50}%` }} />
-              <div className={`step-node ${onboardingStep >= 1 ? 'active' : ''} ${onboardingStep > 1 ? 'completed' : ''}`}>1</div>
-              <div className={`step-node ${onboardingStep >= 2 ? 'active' : ''} ${onboardingStep > 2 ? 'completed' : ''}`}>2</div>
-              <div className={`step-node ${onboardingStep >= 3 ? 'active' : ''} ${onboardingStep > 3 ? 'completed' : ''}`}>3</div>
-            </div>
-
-            <div className="glass-panel" style={{ padding: '32px' }}>
-              
-              {/* STEP 1: IDENTITY */}
-              {onboardingStep === 1 && (
-                <div className="fade-in-up">
-                  <h2 style={{ fontSize: '1.75rem', marginBottom: '8px' }}>1. App Identity</h2>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                    Describe your startup. This represents the basic profile directories display to validation filters.
-                  </p>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '20px', marginBottom: '24px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Product Name</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. Backlinq"
-                          className="glow-input"
-                          value={appName}
-                          onChange={(e) => setAppName(e.target.value)}
-                        />
-                      </div>
-                      
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Short Tagline (Max 60 chars)</label>
-                          <span style={{ fontSize: '0.75rem', color: tagline.length > 60 ? '#f87171' : 'var(--text-muted)' }}>{tagline.length}/60</span>
-                        </div>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. Auto-submit your SaaS to AI platforms."
-                          className="glow-input"
-                          value={tagline}
-                          onChange={(e) => setTagline(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Product Logo / Avatar</label>
-                      <div 
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={handleLogoUpload}
-                        style={{ border: '2px dashed var(--border-color)', borderRadius: '10px', height: '144px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(0,0,0,0.1)', transition: 'all 0.2s' }}
-                      >
-                        {logoPreview ? (
-                          <div style={{ position: 'relative' }}>
-                            <img src={logoPreview} alt="Uploaded logo" style={{ width: '80px', height: '80px', borderRadius: '12px' }} />
-                            <span style={{ position: 'absolute', top: '-4px', right: '-4px', background: 'var(--accent-teal)', color: '#fff', borderRadius: '50%', padding: '2px' }}><Check size={12} /></span>
-                          </div>
-                        ) : (
-                          <>
-                            <Upload size={28} style={{ color: 'var(--text-muted)', marginBottom: '8px' }} />
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>Drag logo image here</span>
-                            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Square SVG, PNG (max 2MB)</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginBottom: '32px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Short Description (Max 250 chars)</label>
-                      <span style={{ fontSize: '0.75rem', color: shortDesc.length > 250 ? '#f87171' : 'var(--text-muted)' }}>{shortDesc.length}/250</span>
-                    </div>
-                    <textarea 
-                      rows={3}
-                      placeholder="Enter a brief punchy pitch. Directories utilize this for lists."
-                      className="glow-input"
-                      value={shortDesc}
-                      onChange={(e) => setShortDesc(e.target.value)}
-                      style={{ resize: 'none' }}
-                    />
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                    <button onClick={() => setOnboardingStep(2)} className="btn-primary" disabled={!appName || !tagline || !shortDesc}>
-                      Proceed to AI Copy Optimizer
-                      <ArrowRight size={18} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 2: AI OPTIMIZER */}
-              {onboardingStep === 2 && (
-                <div className="fade-in-up">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <h2 style={{ fontSize: '1.75rem' }}>2. AI Copy Optimizer</h2>
-                    <span className="badge badge-purple"><Sparkles size={12} style={{ marginRight: '4px' }} /> LLM Pipeline</span>
-                  </div>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                    Write your raw, comprehensive 1,000-character detailed pitch. Our backend model programmatically reformats this text into specific length restrictions.
-                  </p>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', marginBottom: '32px' }}>
-                    
-                    {/* Input Pitch */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Your Raw Deep Pitch (Up to 1,000 chars)</label>
-                          <span style={{ fontSize: '0.75rem', color: deepPitch.length > 1000 ? '#f87171' : 'var(--text-muted)' }}>{deepPitch.length}/1000</span>
-                        </div>
-                        <textarea 
-                          rows={8}
-                          placeholder="Paste your raw, detailed marketing description here. Explain target problems, technology details, and solutions. The AI handles formatting rules."
-                          className="glow-input"
-                          value={deepPitch}
-                          onChange={(e) => setDeepPitch(e.target.value)}
-                          style={{ resize: 'none', fontSize: '0.9rem', lineHeight: '1.5' }}
-                        />
-                      </div>
-                      
-                      <button 
-                        onClick={handleAIReformat} 
-                        className="btn-primary" 
-                        style={{ width: '100%', gap: '10px' }}
-                        disabled={reformattingLoading || !deepPitch}
-                      >
-                        {reformattingLoading ? (
-                          <>
-                            <div className="spinner"></div>
-                            Reformatting copy constraints...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={18} />
-                            Optimize Copy for Directories
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* AI Preview panel */}
-                    <div className="glass-panel" style={{ padding: '20px', background: 'rgba(0,0,0,0.2)', borderStyle: 'dashed' }}>
-                      <h4 style={{ fontSize: '0.9rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Layers size={16} style={{ color: 'var(--accent-purple)' }} />
-                        Format Previews
-                      </h4>
-
-                      {reformattedCopy ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '0.75rem' }}>
-                          <div>
-                            <span style={{ color: 'var(--accent-cyan)', fontWeight: '700' }}>[TAGLINE LIMIT - 60 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.tagline}
-                            </div>
-                          </div>
-                          <div>
-                            <span style={{ color: 'var(--accent-purple)', fontWeight: '700' }}>[SHORT LIMIT - 250 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.short}
-                            </div>
-                          </div>
-                          <div>
-                            <span style={{ color: 'var(--accent-pink)', fontWeight: '700' }}>[MEDIUM LIMIT - 500 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.medium}
-                            </div>
-                          </div>
-
-                          <button onClick={applyAIAdaptations} className="btn-secondary" style={{ width: '100%', fontSize: '0.8rem', padding: '8px 12px', marginTop: '10px' }}>
-                            Apply Optimized Copy to Profile
-                          </button>
-                        </div>
-                      ) : (
-                        <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center' }}>
-                          <HelpCircle size={28} style={{ marginBottom: '8px', opacity: 0.5 }} />
-                          <p style={{ fontSize: '0.8rem' }}>Write your pitch and click &quot;Optimize Copy&quot; to see real-time constraint modifications.</p>
-                        </div>
-                      )}
-                    </div>
-
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <button onClick={() => setOnboardingStep(1)} className="btn-secondary">
-                      <ArrowLeft size={18} />
-                      Back
-                    </button>
-                    <button onClick={() => setOnboardingStep(3)} className="btn-primary">
-                      Configure Socials &amp; Launch
-                      <ArrowRight size={18} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 3: SOCIALS & META */}
-              {onboardingStep === 3 && (
-                <div className="fade-in-up">
-                  <h2 style={{ fontSize: '1.75rem', marginBottom: '8px' }}>3. Launch Metadata &amp; Socials</h2>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                    Anti-spam algorithms and directories require direct founder communication. Complete metadata fields to authenticate submissions.
-                  </p>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Pricing Model</label>
-                        <select 
-                          className="glow-input"
-                          value={pricingModel}
-                          onChange={(e) => setPricingModel(e.target.value)}
-                          style={{ appearance: 'none', background: 'rgba(2, 6, 23, 0.6) url("data:image/svg+xml,%3csvg xmlns=\'http://www.w3.org/2000/svg\' fill=\'none\' viewBox=\'0 0 20 20\'%3e%3cpath stroke=\'%2394a3b8\' stroke-linecap=\'round\' stroke-linejoin=\'round\' stroke-width=\'1.5\' d=\'M6 8l4 4 4-4\'/%3e%3c/svg%3e") no-repeat right 12px center/1.5em' }}
-                        >
-                          <option value="free">Free</option>
-                          <option value="freemium">Freemium (Free tier + Paid features)</option>
-                          <option value="paid">Paid Only</option>
-                          <option value="open-source">Open Source</option>
-                        </select>
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Target Categories / Tags (comma separated)</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. AI Content Writer, Productivity, Marketing"
-                          className="glow-input"
-                          value={targetCategories}
-                          onChange={(e) => setTargetCategories(e.target.value)}
-                        />
-                      </div>
-                    </div>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Founder Twitter Profile URL</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. https://x.com/myname"
-                          className="glow-input"
-                          value={twitterUrl}
-                          onChange={(e) => setTwitterUrl(e.target.value)}
-                        />
-                      </div>
-
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Founder LinkedIn Profile URL</label>
-                        <input 
-                          type="text" 
-                          placeholder="e.g. https://linkedin.com/in/myname"
-                          className="glow-input"
-                          value={linkedinUrl}
-                          onChange={(e) => setLinkedinUrl(e.target.value)}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {onboardingError && (
-                    <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '16px' }}>⚠️ {onboardingError}</p>
-                  )}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '24px' }}>
-                    <button onClick={() => setOnboardingStep(2)} className="btn-secondary" disabled={onboardingSubmitting}>
-                      <ArrowLeft size={18} />
-                      Back
-                    </button>
-                    <button onClick={handleOnboardingComplete} className="btn-primary" style={{ gap: '8px' }} disabled={onboardingSubmitting}>
-                      {onboardingSubmitting ? 'Submitting...' : 'Confirm & Launch Submissions'}
-                      <Zap size={18} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-            </div>
-          </div>
-        )}
-
-        {/* ==============================================
-            5. SUCCESS / CHECK YOUR EMAIL
-           ============================================== */}
-        {view === 'success' && (
-          <div className="fade-in-up" style={{ textAlign: 'center', maxWidth: '480px', margin: '0 auto' }}>
-            <div className="glass-panel glass-panel-glow" style={{ padding: '48px 32px' }}>
-              <h2 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>You&apos;re all set! 🎉</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
-                Your submissions for <span style={{ color: '#fff' }}>{appName}</span> are queued. We&apos;ve emailed{' '}
-                <span style={{ color: '#fff' }}>{stripeEmail}</span> a login link — click it anytime to check your dashboard.
-              </p>
-              <Link href="/login" className="btn-primary" style={{ textDecoration: 'none', display: 'inline-flex' }}>
-                Go to Log In
-              </Link>
-            </div>
-          </div>
-        )}
-
       </main>
+
+      {/* POST-PAYMENT LOGIN MODAL */}
+      {showPostPaymentModal && (
+        <div style={{ position: 'fixed', inset: '0', background: 'rgba(3, 6, 15, 0.88)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: '100', padding: '24px' }}>
+          <div className="glass-panel-glow" style={{ maxWidth: '440px', width: '100%', padding: '32px', textAlign: 'center', background: 'var(--bg-main)', border: '1px solid var(--border-color)', borderRadius: '16px', boxShadow: '0 20px 60px 0 rgba(0, 0, 0, 0.6)' }}>
+            <h2 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>Your launch slot is secured! 🎉</h2>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '24px' }}>
+              {postPaymentEmailStatus === 'sending' && (
+                <>Sending a secure login link to{postPaymentEmail && <> <span style={{ color: '#fff' }}>{postPaymentEmail}</span></>}...</>
+              )}
+              {postPaymentEmailStatus === 'sent' && (
+                <>We&apos;ve sent a secure login link to your inbox{postPaymentEmail && <> (<span style={{ color: '#fff' }}>{postPaymentEmail}</span>)</>}. Click below to access your dashboard, submit your startup details, and let&apos;s get you indexed.</>
+              )}
+              {postPaymentEmailStatus === 'failed' && (
+                <>Payment succeeded, but we couldn&apos;t send the login email automatically. Go to Log In to request one.</>
+              )}
+            </p>
+            <Link
+              href="/login"
+              className="btn-primary"
+              style={{ textDecoration: 'none', display: 'inline-flex', marginBottom: '12px' }}
+              onClick={() => setShowPostPaymentModal(false)}
+            >
+              Go to Log In
+            </Link>
+            <div>
+              <button
+                onClick={() => setShowPostPaymentModal(false)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '0.8rem', cursor: 'pointer', marginTop: '8px' }}
+              >
+                I&apos;ll do this later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FOOTER */}
       <footer style={{ flexShrink: '0', borderTop: '1px solid var(--border-color)', marginTop: '60px', padding: '24px 0', background: '#03060f' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '0 24px', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '16px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-          <span>© 2026 Backlinq. An indie hacker experiment.</span>
+          <span>© 2026 BackLinq. An indie hacker experiment.</span>
           <div style={{ display: 'flex', gap: '20px' }}>
             <span style={{ cursor: 'pointer' }} onClick={() => setView('landing')}>Home</span>
             <a href="https://reddit.com/r/google_antigravity" target="_blank" rel="noopener noreferrer">r/google_antigravity</a>

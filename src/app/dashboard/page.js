@@ -1,53 +1,40 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Download, ExternalLink, Network } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
+import { useMe } from '@/lib/useMe';
 
 const TIER_NAMES = { 1: 'Beta Spark', 2: 'Authority Blast', 3: 'Elite Takeover' };
 
 export default function DashboardPage() {
-  const [status, setStatus] = useState('checking'); // 'checking' | 'signed-out' | 'loading' | 'ready' | 'error'
-  const [data, setData] = useState(null);
+  const { data, error, isLoading } = useMe();
   const [filter, setFilter] = useState('all'); // 'all' | 'submitted'
-  const [errorMessage, setErrorMessage] = useState('');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  // hasOrder but no listing yet means they paid but never finished onboarding
+  useEffect(() => {
+    if (data && !data.signedOut && data.hasOrder && !data.listing) {
+      window.location.href = '/onboarding';
+    }
+  }, [data]);
 
   useEffect(() => {
-    const fetchMe = async (accessToken) => {
-      setStatus('loading');
-      try {
-        const res = await fetch('/api/me', {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || 'Failed to load your dashboard');
-        setData(json);
-        setStatus('ready');
-      } catch (err) {
-        setErrorMessage(err.message);
-        setStatus('error');
+    const handleClickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuOpen(false);
       }
     };
-
-    supabaseBrowser.auth.getSession().then(({ data: { session } }) => {
-      if (session) {
-        fetchMe(session.access_token);
-      } else {
-        setStatus('signed-out');
-      }
-    });
-
-    const { data: { subscription } } = supabaseBrowser.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_IN' && session) {
-        fetchMe(session.access_token);
-      } else if (event === 'SIGNED_OUT') {
-        setStatus('signed-out');
-      }
-    });
-
-    return () => subscription.unsubscribe();
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const status = isLoading ? 'checking'
+    : error ? 'error'
+    : data?.signedOut ? 'signed-out'
+    : 'ready';
 
   const handleSignOut = async () => {
     await supabaseBrowser.auth.signOut();
@@ -64,7 +51,7 @@ export default function DashboardPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `Backlinq-${(data.listing?.app_name || 'listing').replace(/\s+/g, '')}-Report.csv`);
+    link.setAttribute('download', `BackLinq-${(data.listing?.app_name || 'listing').replace(/\s+/g, '')}-Report.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -75,29 +62,78 @@ export default function DashboardPage() {
       <div className="grid-overlay" />
 
       <header>
-        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '16px 24px', display: 'grid', gridTemplateColumns: '1fr auto 1fr', alignItems: 'center' }}>
+          <div />
           <Link href="/" style={{ display: 'flex', alignItems: 'center', gap: '10px', textDecoration: 'none' }}>
             <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--gradient-neon)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: '0' }}>
               <Network size={18} color="#0a0a12" strokeWidth={2.5} />
             </div>
             <span style={{ fontSize: '1.5rem', fontWeight: '800', background: 'var(--gradient-neon)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', fontFamily: 'var(--font-title)' }}>
-              Backlinq
+              BackLinq
             </span>
           </Link>
-          {status === 'ready' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{data.email}</span>
-              <button onClick={handleSignOut} className="btn-secondary" style={{ padding: '8px 18px', fontSize: '0.85rem' }}>
-                Log Out
-              </button>
-            </div>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '16px' }}>
+            {status === 'ready' && (
+              <div
+                ref={menuRef}
+                style={{ position: 'relative' }}
+                onMouseEnter={() => setMenuOpen(true)}
+                onMouseLeave={() => setMenuOpen(false)}
+              >
+                <button
+                  onClick={() => setMenuOpen((v) => !v)}
+                  style={{
+                    width: '36px', height: '36px', borderRadius: '50%', border: 'none', cursor: 'pointer',
+                    padding: '0', overflow: 'hidden',
+                    background: data.listing?.logo_url ? 'transparent' : 'var(--gradient-neon)',
+                    color: '#0a0a12', fontWeight: '800', fontSize: '0.9rem',
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  }}
+                >
+                  {data.listing?.logo_url ? (
+                    <img src={data.listing.logo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    data.email?.[0]?.toUpperCase() || '?'
+                  )}
+                </button>
+
+                {menuOpen && (
+                  <div style={{ position: 'absolute', top: '100%', paddingTop: '10px', right: '0', minWidth: '220px', zIndex: '50' }}>
+                    <div className="glass-panel" style={{ padding: '8px', background: 'var(--bg-main)' }}>
+                      <div style={{ padding: '8px 12px', fontSize: '0.8rem', color: 'var(--text-muted)', borderBottom: '1px solid var(--border-color)', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {data.email}
+                      </div>
+                      {data.listing && (
+                        <Link
+                          href="/submission"
+                          onClick={() => setMenuOpen(false)}
+                          style={{ display: 'block', padding: '10px 12px', borderRadius: '6px', fontSize: '0.85rem', color: 'var(--text-primary)', textDecoration: 'none' }}
+                          onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.06)'}
+                          onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                        >
+                          Edit Submission
+                        </Link>
+                      )}
+                      <button
+                        onClick={handleSignOut}
+                        style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', borderRadius: '6px', fontSize: '0.85rem', color: '#f87171', background: 'none', border: 'none', cursor: 'pointer' }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.06)'}
+                        onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+                      >
+                        Log Out
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       <main style={{ flex: '1 0 auto', maxWidth: '1200px', width: '100%', margin: '0 auto', padding: '40px 24px' }}>
 
-        {(status === 'checking' || status === 'loading') && (
+        {status === 'checking' && (
           <div className="fade-in-up" style={{ textAlign: 'center', maxWidth: '400px', margin: '80px auto' }}>
             <div className="spinner" style={{ width: '40px', height: '40px', margin: '0 auto 16px auto', borderColor: 'var(--border-color)', borderTopColor: 'var(--accent-violet)' }}></div>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>Loading your dashboard...</p>
@@ -119,7 +155,7 @@ export default function DashboardPage() {
         {status === 'error' && (
           <div className="fade-in-up glass-panel" style={{ maxWidth: '440px', margin: '80px auto', padding: '32px', textAlign: 'center', borderColor: '#f87171' }}>
             <h3 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>Something went wrong</h3>
-            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{errorMessage}</p>
+            <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{error?.message}</p>
           </div>
         )}
 
@@ -135,7 +171,7 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {status === 'ready' && data.hasOrder && (
+        {status === 'ready' && data.hasOrder && data.listing && (
           <div className="fade-in-up" style={{ width: '100%' }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '32px' }}>
               <div className="glass-panel" style={{ padding: '24px' }}>

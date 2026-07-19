@@ -1,32 +1,10 @@
 import { supabaseServer } from '@/lib/supabase/server';
-
-const DATAFORSEO_ENDPOINT = 'https://api.dataforseo.com/v3/backlinks/summary/live';
-
-async function fetchLiveBacklinkCount(target, auth) {
-  const res = await fetch(DATAFORSEO_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      Authorization: `Basic ${auth}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify([{
-      target,
-      backlinks_status_type: 'live',
-    }]),
-  });
-
-  const json = await res.json();
-  if (!res.ok || json.status_code !== 20000) {
-    throw new Error(json.status_message || `DataForSEO request failed for ${target}`);
-  }
-
-  const result = json.tasks?.[0]?.result?.[0];
-  return result?.backlinks ?? 0;
-}
+import { dataForSeoAuth, fetchLiveBacklinkCount } from '@/lib/dataforseo';
 
 export async function POST() {
   try {
-    if (!process.env.DATAFORSEO_LOGIN || !process.env.DATAFORSEO_PASSWORD) {
+    const auth = dataForSeoAuth();
+    if (!auth) {
       return new Response(JSON.stringify({
         error: 'DataForSEO is not configured. Add DATAFORSEO_LOGIN and DATAFORSEO_PASSWORD to .env.local.',
       }), {
@@ -35,7 +13,6 @@ export async function POST() {
       });
     }
 
-    const auth = Buffer.from(`${process.env.DATAFORSEO_LOGIN}:${process.env.DATAFORSEO_PASSWORD}`).toString('base64');
     const supabase = supabaseServer();
 
     // Active queue: every listing attached to a paid order.
