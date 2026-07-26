@@ -8,6 +8,7 @@ import {
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useMe } from '@/lib/useMe';
 import { isValidUrlShape, normalizeUrl } from '@/lib/url';
+import TagPicker from '@/components/TagPicker';
 
 const TABS = [
   { id: 'main', label: 'Main Info', icon: Rocket },
@@ -36,13 +37,17 @@ export default function SubmissionPage() {
   const [targetCategories, setTargetCategories] = useState('');
   const [twitterUrl, setTwitterUrl] = useState('');
   const [linkedinUrl, setLinkedinUrl] = useState('');
+  const [companyTwitterUrl, setCompanyTwitterUrl] = useState('');
+  const [companyLinkedinUrl, setCompanyLinkedinUrl] = useState('');
 
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [savedAt, setSavedAt] = useState(null);
 
-  const hasInvalidUrl = [websiteUrl, videoUrl, twitterUrl, linkedinUrl, ...additionalLinks]
-    .some((url) => url && !isValidUrlShape(url));
+  const hasInvalidUrl = [
+    websiteUrl, videoUrl, twitterUrl, linkedinUrl, companyTwitterUrl, companyLinkedinUrl,
+    ...additionalLinks,
+  ].some((url) => url && !isValidUrlShape(url));
 
   useEffect(() => {
     if (!data || prefilled) return;
@@ -63,6 +68,8 @@ export default function SubmissionPage() {
     setTargetCategories(l.target_categories || '');
     setTwitterUrl(l.twitter_url || '');
     setLinkedinUrl(l.linkedin_url || '');
+    setCompanyTwitterUrl(l.company_twitter_url || '');
+    setCompanyLinkedinUrl(l.company_linkedin_url || '');
     setPrefilled(true);
   }, [data, prefilled]);
 
@@ -142,6 +149,7 @@ export default function SubmissionPage() {
         body: JSON.stringify({
           appName, tagline, shortDesc, logoUrl: logoPreview, websiteUrl,
           pricingModel, targetCategories, twitterUrl, linkedinUrl,
+          companyTwitterUrl, companyLinkedinUrl,
           additionalLinks: additionalLinks.filter((l) => l.trim()),
           galleryImages, videoUrl,
         }),
@@ -296,6 +304,36 @@ export default function SubmissionPage() {
                       <textarea rows={4} className="glow-input" value={shortDesc} onChange={(e) => setShortDesc(e.target.value)} style={{ resize: 'none' }} />
                     </div>
 
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '20px' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Company Twitter Profile URL</label>
+                        <input
+                          type="text"
+                          className="glow-input"
+                          value={companyTwitterUrl}
+                          onChange={(e) => setCompanyTwitterUrl(e.target.value)}
+                          onBlur={(e) => setCompanyTwitterUrl(normalizeUrl(e.target.value))}
+                        />
+                        {companyTwitterUrl && !isValidUrlShape(companyTwitterUrl) && (
+                          <p style={{ fontSize: '0.75rem', color: '#f87171' }}>That doesn&apos;t look like a valid URL.</p>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Company LinkedIn Profile URL</label>
+                        <input
+                          type="text"
+                          className="glow-input"
+                          value={companyLinkedinUrl}
+                          onChange={(e) => setCompanyLinkedinUrl(e.target.value)}
+                          onBlur={(e) => setCompanyLinkedinUrl(normalizeUrl(e.target.value))}
+                        />
+                        {companyLinkedinUrl && !isValidUrlShape(companyLinkedinUrl) && (
+                          <p style={{ fontSize: '0.75rem', color: '#f87171' }}>That doesn&apos;t look like a valid URL.</p>
+                        )}
+                      </div>
+                    </div>
+
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Additional Links</label>
                       <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '-4px' }}>App Store, Google Play, Steam, Amazon, etc.</p>
@@ -432,9 +470,12 @@ export default function SubmissionPage() {
                       </select>
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', gridColumn: '1 / -1' }}>
                       <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Target Categories / Tags</label>
-                      <input type="text" className="glow-input" value={targetCategories} onChange={(e) => setTargetCategories(e.target.value)} />
+                      <TagPicker
+                        selected={targetCategories ? targetCategories.split(',').map((s) => s.trim()).filter(Boolean) : []}
+                        onChange={(tags) => setTargetCategories(tags.join(', '))}
+                      />
                     </div>
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

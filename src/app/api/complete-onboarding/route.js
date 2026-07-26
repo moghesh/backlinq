@@ -14,6 +14,7 @@ export async function POST(req) {
     const {
       appName, tagline, shortDesc, logoUrl, websiteUrl,
       pricingModel, targetCategories, twitterUrl, linkedinUrl,
+      companyTwitterUrl, companyLinkedinUrl,
       additionalLinks, galleryImages, videoUrl,
     } = await req.json();
 
@@ -63,6 +64,8 @@ export async function POST(req) {
         target_categories: targetCategories,
         twitter_url: twitterUrl,
         linkedin_url: linkedinUrl,
+        company_twitter_url: companyTwitterUrl,
+        company_linkedin_url: companyLinkedinUrl,
         additional_links: additionalLinks || [],
         gallery_images: galleryImages || [],
         video_url: videoUrl || null,
