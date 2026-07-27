@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import confetti from 'canvas-confetti';
 import {
-  ArrowRight, ArrowLeft, Upload, Sparkles, Layers, HelpCircle, Zap, Network, Plus, X,
+  ArrowRight, ArrowLeft, Upload, Zap, Network, Plus, X,
 } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useMe } from '@/lib/useMe';
@@ -38,10 +38,6 @@ export default function OnboardingPage() {
   const [galleryImages, setGalleryImages] = useState([]);
   const galleryInputRef = useRef(null);
   const [videoUrl, setVideoUrl] = useState('');
-
-  const [deepPitch, setDeepPitch] = useState('');
-  const [reformattedCopy, setReformattedCopy] = useState(null);
-  const [reformattingLoading, setReformattingLoading] = useState(false);
 
   const [pricingModel, setPricingModel] = useState('freemium');
   const [targetCategories, setTargetCategories] = useState('AI Tools, SaaS, Automation');
@@ -108,38 +104,6 @@ export default function OnboardingPage() {
 
   const removeGalleryImage = (index) => {
     setGalleryImages((imgs) => imgs.filter((_, i) => i !== index));
-  };
-
-  const handleAIReformat = async () => {
-    if (!deepPitch || deepPitch.length < 30) {
-      alert('Please write at least a few sentences about your product.');
-      return;
-    }
-
-    setReformattingLoading(true);
-    try {
-      const res = await fetch('/api/reformat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: appName, description: deepPitch }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        setReformattedCopy(data.variations);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setReformattingLoading(false);
-    }
-  };
-
-  const applyAIAdaptations = () => {
-    if (reformattedCopy) {
-      setTagline(reformattedCopy.tagline);
-      setShortDesc(reformattedCopy.short);
-      alert('Applied AI copies to Tagline and Short Description!');
-    }
   };
 
   const handleOnboardingComplete = async () => {
@@ -225,10 +189,9 @@ export default function OnboardingPage() {
 
             {/* Step Indicators */}
             <div className="steps-indicator">
-              <div className="steps-indicator-bar" style={{ width: `${(onboardingStep - 1) * 50}%` }} />
+              <div className="steps-indicator-bar" style={{ width: `${(onboardingStep - 1) * 100}%` }} />
               <div className={`step-node ${onboardingStep >= 1 ? 'active' : ''} ${onboardingStep > 1 ? 'completed' : ''}`}>1</div>
               <div className={`step-node ${onboardingStep >= 2 ? 'active' : ''} ${onboardingStep > 2 ? 'completed' : ''}`}>2</div>
-              <div className={`step-node ${onboardingStep >= 3 ? 'active' : ''} ${onboardingStep > 3 ? 'completed' : ''}`}>3</div>
             </div>
 
             <div className="glass-panel" style={{ padding: '32px' }}>
@@ -460,111 +423,6 @@ export default function OnboardingPage() {
 
                   <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
                     <button onClick={() => setOnboardingStep(2)} className="btn-primary" disabled={!appName || !websiteUrl || !tagline || !shortDesc || hasInvalidUrl}>
-                      Proceed to AI Copy Optimizer
-                      <ArrowRight size={18} />
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {/* STEP 2: AI OPTIMIZER */}
-              {onboardingStep === 2 && (
-                <div className="fade-in-up">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <h2 style={{ fontSize: '1.75rem' }}>2. AI Copy Optimizer</h2>
-                    <span className="badge badge-purple"><Sparkles size={12} style={{ marginRight: '4px' }} /> LLM Pipeline</span>
-                  </div>
-                  <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
-                    Write your raw, comprehensive 1,000-character detailed pitch. Our backend model programmatically reformats this text into specific length restrictions.
-                  </p>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '24px', marginBottom: '32px' }}>
-
-                    {/* Input Pitch */}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <label style={{ fontSize: '0.85rem', fontWeight: '600', color: 'var(--text-secondary)' }}>Your Raw Deep Pitch (Up to 1,000 chars)</label>
-                          <span style={{ fontSize: '0.75rem', color: deepPitch.length > 1000 ? '#f87171' : 'var(--text-muted)' }}>{deepPitch.length}/1000</span>
-                        </div>
-                        <textarea
-                          rows={8}
-                          placeholder="Paste your raw, detailed marketing description here. Explain target problems, technology details, and solutions. The AI handles formatting rules."
-                          className="glow-input"
-                          value={deepPitch}
-                          onChange={(e) => setDeepPitch(e.target.value)}
-                          style={{ resize: 'none', fontSize: '0.9rem', lineHeight: '1.5' }}
-                        />
-                      </div>
-
-                      <button
-                        onClick={handleAIReformat}
-                        className="btn-primary"
-                        style={{ width: '100%', gap: '10px' }}
-                        disabled={reformattingLoading || !deepPitch}
-                      >
-                        {reformattingLoading ? (
-                          <>
-                            <div className="spinner"></div>
-                            Reformatting copy constraints...
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={18} />
-                            Optimize Copy for Directories
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    {/* AI Preview panel */}
-                    <div className="glass-panel" style={{ padding: '20px', background: 'rgba(0,0,0,0.2)', borderStyle: 'dashed' }}>
-                      <h4 style={{ fontSize: '0.9rem', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Layers size={16} style={{ color: 'var(--accent-purple)' }} />
-                        Format Previews
-                      </h4>
-
-                      {reformattedCopy ? (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '0.75rem' }}>
-                          <div>
-                            <span style={{ color: 'var(--accent-cyan)', fontWeight: '700' }}>[TAGLINE LIMIT - 60 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.tagline}
-                            </div>
-                          </div>
-                          <div>
-                            <span style={{ color: 'var(--accent-purple)', fontWeight: '700' }}>[SHORT LIMIT - 250 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.short}
-                            </div>
-                          </div>
-                          <div>
-                            <span style={{ color: 'var(--accent-pink)', fontWeight: '700' }}>[MEDIUM LIMIT - 500 Chars]:</span>
-                            <div style={{ padding: '6px', background: 'rgba(255,255,255,0.02)', borderRadius: '4px', marginTop: '2px', border: '1px solid var(--border-color)' }}>
-                              {reformattedCopy.medium}
-                            </div>
-                          </div>
-
-                          <button onClick={applyAIAdaptations} className="btn-secondary" style={{ width: '100%', fontSize: '0.8rem', padding: '8px 12px', marginTop: '10px' }}>
-                            Apply Optimized Copy to Profile
-                          </button>
-                        </div>
-                      ) : (
-                        <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', textAlign: 'center' }}>
-                          <HelpCircle size={28} style={{ marginBottom: '8px', opacity: 0.5 }} />
-                          <p style={{ fontSize: '0.8rem' }}>Write your pitch and click &quot;Optimize Copy&quot; to see real-time constraint modifications.</p>
-                        </div>
-                      )}
-                    </div>
-
-                  </div>
-
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <button onClick={() => setOnboardingStep(1)} className="btn-secondary">
-                      <ArrowLeft size={18} />
-                      Back
-                    </button>
-                    <button onClick={() => setOnboardingStep(3)} className="btn-primary">
                       Configure Socials &amp; Launch
                       <ArrowRight size={18} />
                     </button>
@@ -572,10 +430,10 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              {/* STEP 3: SOCIALS & META */}
-              {onboardingStep === 3 && (
+              {/* STEP 2: SOCIALS & META */}
+              {onboardingStep === 2 && (
                 <div className="fade-in-up">
-                  <h2 style={{ fontSize: '1.75rem', marginBottom: '8px' }}>3. Launch Metadata &amp; Socials</h2>
+                  <h2 style={{ fontSize: '1.75rem', marginBottom: '8px' }}>2. Launch Metadata &amp; Socials</h2>
                   <p style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', marginBottom: '24px' }}>
                     Anti-spam algorithms and directories require direct founder communication. Complete metadata fields to authenticate submissions.
                   </p>
@@ -643,7 +501,7 @@ export default function OnboardingPage() {
                     <p style={{ color: '#f87171', fontSize: '0.85rem', marginBottom: '16px' }}>⚠️ {onboardingError}</p>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-color)', paddingTop: '24px' }}>
-                    <button onClick={() => setOnboardingStep(2)} className="btn-secondary" disabled={onboardingSubmitting}>
+                    <button onClick={() => setOnboardingStep(1)} className="btn-secondary" disabled={onboardingSubmitting}>
                       <ArrowLeft size={18} />
                       Back
                     </button>

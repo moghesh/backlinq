@@ -30,6 +30,8 @@ export default function LoginPage() {
     if (signInError) {
       if (signInError.code === 'over_email_send_rate_limit' || signInError.status === 429) {
         setError('Too many requests — please wait a minute before requesting another link.');
+      } else if (signInError.message?.includes('Signups not allowed for otp')) {
+        setError("We couldn't find an account for that email. Double-check you're using the email you purchased with.");
       } else {
         setError('Something went wrong sending your link. Please try again.');
       }
