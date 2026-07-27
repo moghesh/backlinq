@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft, Upload, Rocket, Image as ImageIcon, Sliders, Network, Plus, X,
 } from 'lucide-react';
@@ -50,12 +51,18 @@ export default function SubmissionPage() {
   ].some((url) => url && !isValidUrlShape(url));
 
   useEffect(() => {
-    if (!data || prefilled) return;
+    if (!data) return;
     if (data.signedOut) { window.location.href = '/login'; return; }
     if (!data.hasOrder) { window.location.href = '/'; return; }
     if (!data.listing) { window.location.href = '/onboarding'; return; }
+  }, [data]);
 
+  // Prefill from the fetched listing exactly once. Setting state directly in
+  // the render body (rather than in the effect above) avoids the extra
+  // render-commit-effect cascade a setState-in-effect would cause here.
+  if (data?.listing && !prefilled) {
     const l = data.listing;
+    setPrefilled(true);
     setAppName(l.app_name || '');
     setTagline(l.tagline || '');
     setShortDesc(l.short_desc || '');
@@ -70,8 +77,7 @@ export default function SubmissionPage() {
     setLinkedinUrl(l.linkedin_url || '');
     setCompanyTwitterUrl(l.company_twitter_url || '');
     setCompanyLinkedinUrl(l.company_linkedin_url || '');
-    setPrefilled(true);
-  }, [data, prefilled]);
+  }
 
   const status = isLoading ? 'checking' : error ? 'error' : !prefilled ? 'checking' : 'ready';
 
@@ -223,9 +229,12 @@ export default function SubmissionPage() {
             {/* Sidebar */}
             <div>
               <div className="glass-panel" style={{ padding: '16px', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-                <img
+                <Image
                   src={logoPreview || 'https://api.dicebear.com/7.x/identicon/svg?seed=' + encodeURIComponent(appName || 'app')}
                   alt="logo"
+                  width={36}
+                  height={36}
+                  unoptimized
                   style={{ width: '36px', height: '36px', borderRadius: '8px', objectFit: 'cover', flexShrink: '0' }}
                 />
                 <div style={{ minWidth: '0' }}>
@@ -386,7 +395,7 @@ export default function SubmissionPage() {
                         style={{ width: '144px', height: '144px', border: '2px dashed var(--border-color)', borderRadius: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(0,0,0,0.1)' }}
                       >
                         {logoPreview ? (
-                          <img src={logoPreview} alt="Logo" style={{ width: '80px', height: '80px', borderRadius: '12px', objectFit: 'cover' }} />
+                          <Image src={logoPreview} alt="Logo" width={80} height={80} unoptimized style={{ width: '80px', height: '80px', borderRadius: '12px', objectFit: 'cover' }} />
                         ) : (
                           <>
                             <Upload size={24} style={{ color: 'var(--text-muted)', marginBottom: '6px' }} />
@@ -408,7 +417,7 @@ export default function SubmissionPage() {
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                         {galleryImages.map((img, i) => (
                           <div key={i} style={{ position: 'relative', width: '90px', height: '90px' }}>
-                            <img src={img} alt={`Gallery ${i + 1}`} style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }} />
+                            <Image src={img} alt={`Gallery ${i + 1}`} width={90} height={90} unoptimized style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }} />
                             <button
                               type="button"
                               onClick={() => removeGalleryImage(i)}

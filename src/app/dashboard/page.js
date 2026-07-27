@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { Download, ExternalLink, Network } from 'lucide-react';
 import { supabaseBrowser } from '@/lib/supabase/client';
 import { useMe } from '@/lib/useMe';
@@ -91,7 +92,7 @@ export default function DashboardPage() {
                   }}
                 >
                   {data.listing?.logo_url ? (
-                    <img src={data.listing.logo_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <Image src={data.listing.logo_url} alt="" width={36} height={36} unoptimized style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
                     data.email?.[0]?.toUpperCase() || '?'
                   )}

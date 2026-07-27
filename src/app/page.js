@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowRight,
   Sparkles,
@@ -408,9 +409,12 @@ export default function Home() {
             {scannedMeta && (
               <div className="glass-panel" style={{ display: 'flex', alignItems: 'stretch', marginBottom: '32px', borderColor: 'var(--accent-teal)', background: 'rgba(20, 184, 166, 0.05)', overflow: 'hidden' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px', padding: '16px 24px', flex: '1 1 auto', minWidth: '0' }}>
-                  <img
+                  <Image
                     src={scannedMeta.logoUrl}
                     alt="logo"
+                    width={40}
+                    height={40}
+                    unoptimized
                     style={{ width: '40px', height: '40px', borderRadius: '8px', background: '#fff', flexShrink: '0' }}
                     onError={(e) => { if (scannedMeta.logoFallbackUrl) e.currentTarget.src = scannedMeta.logoFallbackUrl; }}
                   />

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import confetti from 'canvas-confetti';
 import {
   ArrowRight, ArrowLeft, Upload, Zap, Network, Plus, X,
@@ -263,7 +264,7 @@ export default function OnboardingPage() {
                         style={{ border: '2px dashed var(--border-color)', borderRadius: '10px', height: '144px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', background: 'rgba(0,0,0,0.1)', transition: 'all 0.2s' }}
                       >
                         {logoPreview ? (
-                          <img src={logoPreview} alt="Uploaded logo" style={{ width: '80px', height: '80px', borderRadius: '12px', objectFit: 'cover' }} />
+                          <Image src={logoPreview} alt="Uploaded logo" width={80} height={80} unoptimized style={{ width: '80px', height: '80px', borderRadius: '12px', objectFit: 'cover' }} />
                         ) : (
                           <>
                             <Upload size={28} style={{ color: 'var(--text-muted)', marginBottom: '8px' }} />
@@ -385,7 +386,7 @@ export default function OnboardingPage() {
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                       {galleryImages.map((img, i) => (
                         <div key={i} style={{ position: 'relative', width: '90px', height: '90px' }}>
-                          <img src={img} alt={`Gallery ${i + 1}`} style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }} />
+                          <Image src={img} alt={`Gallery ${i + 1}`} width={90} height={90} unoptimized style={{ width: '100%', height: '100%', borderRadius: '8px', objectFit: 'cover' }} />
                           <button
                             type="button"
                             onClick={() => removeGalleryImage(i)}
